@@ -4,7 +4,9 @@ Research presentations and teaching material by **Roi Naveiro**.
 
 **[Browse the talks](https://roinaveiro.github.io/talks/)** · [Personal website](https://roinaveiro.github.io/)
 
-Latest: **[Secure Machine Learning: a Bayesian perspective](https://roinaveiro.github.io/talks/cristalera/secure-ml.html)**, AIHUB CSIC Summer School, September 2026. The [technical appendix](https://roinaveiro.github.io/talks/cristalera/secure-ml-appendix.html) accompanies the lecture.
+Latest seminar at IE University · **[Steering Bayesian Inferences and Decisions through Data Poisoning](https://roinaveiro.github.io/talks/ie/ie.html)** · [Technical appendix](https://roinaveiro.github.io/talks/ie/ie-appendix.html)
+
+**[Secure Machine Learning: a Bayesian perspective](https://roinaveiro.github.io/talks/cristalera/secure-ml.html)**, AIHUB CSIC Summer School, September 2026. The [technical appendix](https://roinaveiro.github.io/talks/cristalera/secure-ml-appendix.html) accompanies the lecture.
 
 ## Repository layout
 

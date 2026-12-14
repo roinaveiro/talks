@@ -15,6 +15,15 @@
       "title": "Security & decision-making",
       "talks": [
         {
+          "title": "Steering Bayesian Inferences and Decisions through Data Poisoning",
+          "description": "How deleting or replicating a few observations can change a Bayesian decision, with examples from microcredit, land use, and radon remediation.",
+          "event": "IE University seminar",
+          "links": [
+            {"label": "Slides", "url": "ie/ie.html"},
+            {"label": "Technical appendix", "url": "ie/ie-appendix.html"}
+          ]
+        },
+        {
           "title": "Can Small Data Manipulations Compromise ML-Based Decisions?",
           "description": "How changes to training data can shift Bayesian inference and the decisions it supports.",
           "links": [

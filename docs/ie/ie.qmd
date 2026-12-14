@@ -1,0 +1,1283 @@
+---
+title: "Steering Bayesian Inferences and Decisions through Data Poisoning"
+subtitle: "IE University"
+author:
+  - name: "Roi Naveiro"
+    affiliations:
+      - name: "CUNEF University"
+description: |
+  Statistical (or, in more fashionable terms, probabilistic machine learning) models increasingly inform high-stakes decisions in areas such as pricing, healthcare and public policy. For such decisions to be trusted, the conclusions the model draws from the data (and its predictions!) must be robust. Robustness, however, can be understood in many ways. Here, we focus on a particularly realistic notion: whether a decision "survives" the removal or replication of a handful of influential observations. If a decision can be overturned this way, anyone with influence over the data can steer the decision maker toward the outcome they prefer.
+
+  We work in a Bayesian setting, a natural choice when uncertainty must be quantified and data come in groups that are linked through hierarchical models. Taking the manipulator's point of view, we show how to find the observations whose removal or replication shifts the model the most, and quantify how many such changes are enough to alter what the model concludes and, more importantly, which decision it supports.
+format:
+  revealjs: 
+    slide-number: true
+    title-slide-attributes:
+      data-notes: "IE University seminar. The slot is 50 minutes in total. Aim to finish the clinical opening by minute 7, the original Mexico decision by minute 19, the algorithm by minute 27, the attack on the Mexico decision by minute 29, MMD and decision targets by minute 35, the Meuse example by minute 40, and radon by minute 45. Conclusions by minute 47 leave three minutes for questions. The algorithm section has fragments: keep each derivation step to about a minute."
+    html-math-method:
+      method: katex
+      url: assets/vendor/katex/
+    auto-scale: true
+    auto-stretch: true
+    # Quarto's chalkboard plugin requires external files.
+    chalkboard: false
+    preview-links: auto
+    logo: images/logo.png
+    css:
+      - deck.css
+      - styles.css
+    footer: '[https://roinaveiro.github.io/](https://roinaveiro.github.io/)'
+---
+
+## Collaborating with Doctors
+
+- A few years ago, I collaborated with doctors studying uterine fibroids (myomas).
+
+<div style="text-align: center;">
+  <img src="images/doc.jpg" alt="Doctor Image">
+</div>
+
+
+---
+
+## Comparing Medical Procedures
+
+Doctors compared two minimally invasive treatments for myomas:
+
+- **RFA**: Radiofrequency ablation
+- **UAE**: Uterine artery embolization
+
+
+To determine:
+
+- Which reduces **fibroid size** more?
+- Which leads to **less blood loss** and a **shorter hospital stay**?
+
+---
+
+## Doctors' Initial Expectations
+
+Doctors initially expected **RFA** to outperform the alternative treatment:
+
+- More effective at reducing myoma size.
+- Less invasive, resulting in shorter hospital stays and quicker recovery.
+
+::: {.takeaway}
+They entered the study already **biased toward RFA**.
+:::
+
+
+---
+
+## Disappointing Results...
+
+Statistical analysis revealed **no significant differences** between RFA and the alternative treatment regarding length of hospital stay.
+
+::: {.takeaway}
+In other words, **the data did not support the doctors' initial preference for RFA**.
+:::
+
+---
+
+
+## A "Statistical Adjustment" Suggestion
+
+One doctor asked:
+
+*"Can we perform a statistical adjustment to make RFA look better?"*
+
+And I replied
+
+*"What do you mean by 'statistical adjustment'?"*
+
+Doctor:
+
+*"Look, if we remove this patient with an unusually large myoma from the RFA group, the results become significant!"*
+
+
+---
+
+## Wait... Can We Do That?
+
+- This is not how stats work!
+- But this inspired a deeper question:
+
+> How can one systematically select a minimal subset of data points to manipulate in order to alter a statistical conclusion?
+
+---
+
+## Poisoning a Bayesian analysis {#poisoning-bayesian-analysis}
+
+- In this project, we explore this question within the context of **Bayesian inference** (Probabilistic ML)
+
+- **Adversarial Machine Learning (AML)** studies how data manipulation influences ML models.
+
+- The types of attacks that involve manipulations of  training data are called **poisoning attacks**.
+
+- In AML, poisoning is well studied for (frequentist) regression and classification. Adversarial attacks on Bayesian models (especially hierarchical) have received less attention!
+
+---
+
+## Poisoning a Bayesian analysis {#bayesian-poisoning-question}
+
+::: {.research-question}
+Can deleting (or replicating) a few observations shift Bayesian inferences or the decisions informed by them?
+:::
+
+
+::: {.notes}
+What struck me about the doctor’s suggestion was that every measurement could be genuine. All he proposed to change was which patients counted. In adversarial machine learning, deliberately changing the data to steer the result is called poisoning.
+
+We know quite a bit about what poisoning can do to a classifier. We wanted to know what a few deletions or replications could do to a Bayesian’s beliefs, and when that would actually lead someone to choose a different action.
+
+So how does a Bayesian get from the data to a decision in the first place? Let me show you with a microcredit study in Mexico. We’ll work out what a policymaker would do with the original data, and then see what it would take to change her decision.
+
+[Carreau, Naveiro & Caballero, AISTATS 2025](https://proceedings.mlr.press/v258/carreau25a.html). [Naveiro, Caballero & Maroñas, Bayesian inference and decision targets](https://arxiv.org/abs/2611.19557).
+:::
+
+---
+
+## Bayesian inference and decision analysis in a nutshell {#bayes-in-a-nutshell .transition-slide .center}
+
+::: {.notes}
+A short detour before the attack. To change a decision, we first need to know how a Bayesian decision maker reaches it: prior, likelihood, posterior, expected utility. We will build that up on a real example.
+:::
+
+---
+
+## A decision about microcredit {#the-problem}
+
+Example:
+
+::: {.statement}
+A stakeholder must decide whether to **expand a microcredit programme**.
+:::
+
+::: {.notes}
+In this example the stakeholder is the policymaker, our decision maker (DM). Before returning to the doctor’s request, put the audience in the decision maker’s place. Imagine being responsible for this programme. The decision has to be made even though the effect of offering credit is uncertain.
+:::
+
+---
+
+## What does the decision depend on? {#what-does-the-decision-depend-on}
+
+Suppose the stakeholder cares about **two numbers only**:
+
+- $\beta_1$: the **average effect** of **access to credit** on **business profit**.
+    - Profit over the last **two weeks**, after about **two years** of credit access.
+
+- $c$: the **cost** of expanding.
+
+::: {.takeaway}
+But $\beta_1$ is unknown. We need **beliefs** about it. Beliefs combine prior knowledge and the evidence contained in observed data!
+:::
+
+::: {.notes}
+Profit is revenue minus expenses over the two weeks before the interview; that is the survey's recall window, not the time since the offer. By the interview, treated communities had had about two years of access to credit (26 months on average): women could borrow, repay and borrow again. The two-week profit is a snapshot of how much the business earns after that period of access. Ask which action the policymaker would take if she knew the effect was 5 and the cost was 2. Knowing the effect would make the comparison easy. In the actual problem she must decide how plausible each possible effect is.
+:::
+
+---
+
+## The prior beliefs {#prior-beliefs}
+
+$p(\theta)$: uncertainty **before** seeing the data.
+
+- A **distribution** over parameter values. Stakeholder's belief.
+
+- Encodes which values are plausible, and how strongly.
+
+::: {.notes}
+An economist might already have beliefs about the direction and size of the effect. A prior lets her express those beliefs and how strongly she holds them. The microcredit analysis made a specific choice.
+:::
+
+---
+
+## A prior for the microcredit effect {#a-prior-for-the-microcredit-effect}
+
+::: {.columns}
+::: {.column width="42%"}
+Beliefs about $\beta_1$ before any data:
+
+- Gains and losses both plausible.
+
+- Centered at zero. **Not certain of no effect.**
+
+- Broad: room for large effects.
+:::
+::: {.column width="58%"}
+![](assets/microcredit-study-prior.svg){height=365px fig-alt="The actual Student-t prior on beta_1 used in the microcredit attack analysis: 3 degrees of freedom, location zero, scale 1000 in analysis profit units."}
+:::
+:::
+
+::: {.notes}
+Point out zero, then the horizontal scale. A prior centred at zero leaves room for substantial changes in profit. The reanalysis also uses this broad Student prior for the intercept and for the log of the noise standard deviation.
+
+[Carreau, Naveiro & Caballero, Mexico model and priors, §6.3](https://arxiv.org/html/2503.04480v1#S6.SS3). [Authors’ implementation of the prior](https://github.com/Matthieu-Carreau/Poisoning_Bayesian_Inference/blob/main/src/studentT_prior_lin_reg.py).
+:::
+
+---
+
+## The likelihood {#the-likelihood}
+
+We collect a dataset $D$ and build a **model (likelihood)** that says how observations arise, given the parameters:
+
+$$
+p(D\mid\theta)=\prod_{i=1}^{n}p(y_i\mid x_i,\theta).
+$$
+
+::: {.notes}
+The model treats the outcomes $y_i$ as independent given their assignments $x_i$ and the parameters $\theta$. Think of two possible profit effects. With the other parameters fixed, which would better explain the difference between the groups? To make that comparison, we need the observed groups, their profits, and a model for those profits.
+:::
+
+---
+
+## Evidence in the microcredit study {#example-mexico-microcredit-data}
+
+A **randomized controlled trial** in Sonora, Mexico (2009).
+
+::: {.columns}
+::: {.column width="62%"}
+- Each business was **randomly assigned** to one of two groups:
+    - **Treatment:** a lender starts offering loans.
+    - **Control:** no new lender.
+
+- Two years later, surveys recorded **group** and **profit** for **16,560 businesses**.
+:::
+
+::: {.column width="38%"}
+![Hermosillo, Sonora](assets/sonora-hermosillo.jpg){width=540px fig-alt="Panoramic photograph of Hermosillo, Sonora, at sunset, with the city and surrounding hills."}
+:::
+:::
+
+::: {.notes}
+Compartamos Banco lends small amounts to women with limited access to banking. It began offering loans in Sonora in 2009. This was a randomized controlled trial. Randomization was by geographic cluster (community), not by individual business: every business in a treated community was offered access. In treated communities Compartamos loan officers actively promoted the loans; Compartamos entered the control communities only about three years later, after the surveys. Both groups could still borrow from banks, other lenders or informally. The follow-up surveys were run in 2011–2012, about two years later. Some women offered access did not borrow, so comparing the assigned groups measures the effect of access to credit (intention to treat), not of borrowing. The reanalysis fills missing profit with zero and rescales it. The photograph shows Hermosillo in 2022.
+
+[Angelucci, Karlan & Zinman, original trial](https://doi.org/10.1257/app.20130537). [J-PAL, field site and study design](https://www.povertyactionlab.org/evaluation/improving-financial-access-through-microcredit-women-mexico). [Authors’ data preparation](https://github.com/Matthieu-Carreau/Poisoning_Bayesian_Inference/blob/main/notebooks/microcredit.ipynb).
+
+Photograph by México en Fotos, A.C., reproduced from the Cristalera slides. [Original photograph](https://commons.wikimedia.org/wiki/File:Panarama_de_Hermosillo,_Sonora_al_atardecer.jpg). [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
+:::
+
+---
+
+## Evidence in the microcredit study {#example-mexico-microcredit-data-1}
+
+$$
+D=\{(x_i,y_i)\}_{i=1}^{n},
+\qquad
+y_i\mid x_i,\theta\sim\mathcal N(\beta_0+\beta_1x_i,\sigma^2).
+$$
+
+- $x_i=1$: business **with access** to the new lender. $x_i=0$: **control**. $y_i$: reported profit.
+
+- Control average: $\beta_0$. Treated average: $\beta_0+\beta_1$.
+
+- So $\beta_1$ measures the effect of **credit access**.
+
+
+::: {.notes}
+Here $y_i$ is reported two-week profit and $x_i$ is the assignment of the respondent’s community. Substitute zero and one for the assignment indicator. Subtracting the two model means leaves the profit effect we set out to learn. The other parameters are the control mean and the spread of individual profits around their group mean. Conditional independence is a working assumption of this reanalysis.
+
+[Carreau, Naveiro & Caballero, Mexico model, §6.3](https://arxiv.org/html/2503.04480v1#S6.SS3).
+:::
+
+---
+
+## Update prior knowledge with evidence {#updating-beliefs-with-bayes-rule}
+
+$$
+\underbrace{p(\theta\mid D)}_{\text{posterior}}
+\ \propto\
+\underbrace{p(D\mid\theta)}_{\text{likelihood}}
+\ \underbrace{p(\theta)}_{\text{prior}}.
+$$
+
+::: {.columns}
+::: {.column width="45%"}
+- Start from what was plausible.
+
+- Give more weight to what explains the observations.
+
+- Normalize.
+:::
+
+::: {.column width="55%"}
+![](assets/bayes2.png){height=345px fig-alt="Colorful illustration of Thomas Bayes wearing a red carnation, with Madrid landmarks in the background."}
+:::
+:::
+
+::: {.notes}
+Read Bayes’ rule from right to left. The likelihood reweights the prior using the survey records. The constant of proportionality makes the posterior integrate to one. We can now look at the part of this joint distribution that concerns the profit effect.
+:::
+
+---
+
+## Back to Mexico: beliefs about the effect {#posterior-for-the-ate}
+
+::: {.columns}
+::: {.column width="53%"}
+![](assets/microcredit-clean.jpeg){height=365px fig-alt="Original posterior treatment-effect plot for the Mexico case. The posterior is concentrated near a mean of minus 4.71 and its 95 percent credible interval spans zero."}
+:::
+::: {.column width="47%"}
+- Broad prior → **much narrower beliefs**.
+
+- Posterior mean effect: **−4.71**.
+
+- The 95% **credible interval** still includes zero.
+:::
+:::
+
+::: {.prompt}
+Much less probability on a **positive** effect than the prior. But we are still uncertain...
+:::
+
+::: {.notes}
+Compare the horizontal scales. The prior allowed effects in the thousands. The posterior draws cluster within tens of profit units. The bars count 4,000 draws obtained by Markov chain Monte Carlo. Averaging the draws gives −4.71. The two dashed lines bound the central 95%. The bars are one way to summarize the draws. We can also use those same draws directly in calculations.
+
+[Carreau, Naveiro & Caballero, original fit, §6.3](https://arxiv.org/html/2503.04480v1#S6.SS3). [Authors’ analysis notebook](https://github.com/Matthieu-Carreau/Poisoning_Bayesian_Inference/blob/main/notebooks/microcredit.ipynb).
+:::
+
+---
+
+## In practice, we work with samples {#bayes-sampling}
+
+For most interesting models, the posterior is **not available in closed form**. We use **MCMC** to generate **posterior draws** $\theta^{(1)},\ldots,\theta^{(S)}$: 
+
+$$
+\mathbb E[h(\theta)\mid D]
+\ \approx\ \frac{1}{S}\sum_{s=1}^S h(\theta^{(s)}).
+$$
+
+- Mean effect: average the sampled $\beta_1$.
+
+- $P(\beta_1>0\mid D)$: fraction of positive draws.
+
+
+::: {.notes}
+MCMC stands for Markov chain Monte Carlo. Each retained draw gives one plausible set of model parameters. For expansion, subtract the cost from each sampled profit effect and average the resulting net gains. Keeping the programme at its current scale gives zero at every draw.
+:::
+
+---
+
+## We still need to make a decision !{#from-beliefs-to-a-decision}
+
+To make a decision, we need:
+
+- **Action** $a$: what we choose.
+
+- **State** $s$: what matters but stays unknown (we have beliefs!).
+
+- **Utility** $u(a,s)$: how desirable that consequence  is.
+
+| Microcredit action | Utility, with $s=\beta_1$ |
+|---|---|
+| Expand the programme | $\beta_1-c$ |
+| Do not expand | $0$ |
+
+::: {.notes}
+The state that matters here is the unknown profit effect. If it is 5 and expansion costs 2, expansion gains 3 over the baseline. If it is 1, expansion loses 1. The utility table describes either outcome. The posterior tells us how much weight to give it.
+:::
+
+---
+
+## The Bayes decision rule {#the-bayes-decision-rule}
+
+$$
+a^\star=\arg\max_{a\in\mathcal A}
+\int u(a,s)\,p(s\mid I)\,ds.
+$$
+
+- $I$: the data and other information available.
+
+- For each action: average utility over the uncertain state.
+
+- Choose the **largest expected utility**.
+
+::: {.takeaway}
+Optimal **for the stated beliefs, actions, and preferences**.
+:::
+
+::: {.notes}
+Here the uncertain state is the profit effect. The integral weights each possible state by its posterior probability given the information available. The microcredit utility depends on those parameters only through the profit effect. Because the utility is linear and the cost is known, the posterior mean is all we need for this particular choice.
+:::
+
+---
+
+## What does the rule choose in Mexico? {#what-does-the-rule-choose-in-mexico}
+
+$u(\mathrm{expand},\beta_1)=\beta_1-c$, so
+
+$$
+\mathbb E[u(\mathrm{expand},\beta_1)\mid D]
+=\mathbb E[\beta_1\mid D]-c.
+$$
+
+| With $c=2$ | Expected utility |
+|---|---:|
+| Expand | $-4.71-2=-6.71$ |
+| Do not expand | $0$ |
+
+::: {.takeaway}
+**Do not expand.** The boundary sits at $\mathbb E[\beta_1\mid D]=2$.
+:::
+
+::: {.notes}
+The cost of 2 and the utilities are teaching assumptions from the Cristalera lecture. At a posterior mean of exactly 2 the actions tie. Ask the audience which number in this calculation came from the survey. That number is what connects the decision to the evidence.
+
+[Carreau, Naveiro & Caballero, empirical posterior mean](https://arxiv.org/html/2503.04480v1#S6.SS3).
+:::
+
+---
+
+## What if someone with a stake in the decision could choose which records the DM sees? {#attacker .transition-slide .center}
+
+::: {.notes}
+Pause here. Everything so far was honest analysis. Now go back to the doctor's question: the measurements stay genuine, but someone else decides which of them count.
+:::
+
+---
+
+## The attacker {#the-attacker}
+
+A **second agent** wants the programme **expanded**.
+
+- **Knows** the data, model, and prior.
+
+- **Can delete or replicate** training observations.
+
+- But just a few (to remain undetected!): at most **$B$ edits** and **$L$ copies** of a record.
+
+::: {.prompt}
+Can a few edits push $\mathbb E[\beta_1\mid D]$ above $2$?
+:::
+
+::: {.notes}
+Return to the doctor who proposed excluding a patient. Here the second agent also has a preferred outcome. The DM still uses the same prior, model, cost and decision rule. Only the records she receives change.
+
+This is a white-box setting: the attacker knows everything the DM knows. Treat it as a worst case, useful for diagnosis. Each unit change in a record's multiplicity costs one edit. Deleting a record costs one, and keeping three copies costs two. Leave the question on the slide open. The next slides build the tool that answers it.
+
+[Carreau, Naveiro & Caballero, AISTATS 2025](https://proceedings.mlr.press/v258/carreau25a.html).
+:::
+
+---
+
+## The attacker {#edits-as-weights}
+
+An attack is represented by a **weight vector** $w\in\mathbb Z_{\geq0}^n$:
+
+* $w_i=0$: remove data point $i$.
+* $w_i > 1$: replicate data point $i$.
+* $w_i=1$: leave data point $i$ unchanged.
+
+---
+
+## The attacker {#w-induced-posterior}
+
+* Resulting posterior ($w$-induced posterior):
+$$
+\pi_w(\theta\mid\mathbf X)=\frac{1}{Z(w)}
+\exp\!\left(\sum_{i=1}^n w_i\,\ell_i(\theta)\right)\pi(\theta).
+$$
+
+Here $\ell_i(\theta)=\log\pi(X_i\mid\theta)$.
+
+::: {.notes}
+In the Mexico model the likelihood contribution of record $i$ is $p(y_i\mid x_i,\theta)$. Omitting that record removes its factor from the product. Repeating it includes the factor again. The normalizing constant $Z(w)$ accounts for the changed evidence. The log likelihood $\ell_i$ of each record appears in every gradient from now on.
+:::
+
+---
+
+## The attacker's problem {#attacker-problem}
+
+Choose a **target posterior** $\pi_A(\theta)$ that encodes the conclusion the attacker wants. Then solve
+
+$$
+\begin{aligned}
+\min_{w\in\mathbb Z_{\geq0}^n}\quad
+&\mathrm{KL}\big(\pi_A(\theta)\,\Vert\,\pi_w(\theta\mid\mathbf X)\big)\\
+\text{subject to}\quad
+&\|w-\mathbf 1\|_1\leq B,\qquad \|w\|_\infty\leq L.
+\end{aligned}
+$$
+
+::: {.takeaway}
+Within the edit budget, bring the DM's posterior **as close as possible** to the attacker's target.
+:::
+
+::: {.notes}
+Read the constraints first. The first counts edits and the second caps the copies of any record. The objective is the forward KL divergence, averaged under the attacker's target. In Mexico the target was a posterior with a large positive effect. The problem minimizes the discrepancy for a given budget. It does not by itself return the smallest budget that changes the decision.
+
+[Carreau, Naveiro & Caballero, AISTATS 2025](https://arxiv.org/abs/2503.04480).
+:::
+
+---
+
+## But... {#why-is-this-hard}
+
+- **Posterior often intractable** (unknown normalization constant $Z(w)$). 
+
+- **No closed-form expression for the objective function** (the KL divergence).
+
+- **Integrality constraints** further complicate the optimization problem (combinatorial search).
+
+::: {.notes}
+Three obstacles. First, in nonconjugate models we cannot evaluate the normalizing constant $Z(w)$, so the $w$-induced posterior is known only up to a constant. Second, the KL divergence has no closed form, so we cannot simply evaluate and minimize it. Third, the weights are integers, so the search is combinatorial; that would be hard even with an analytic posterior. The next slides take them in turn: relax the integers, get a gradient from samples, and round at the end.
+:::
+
+---
+
+## Idea {#solution-idea}
+
+1. Solve the **continuous relaxation** first using **projected stochastic gradient-based optimization**.
+
+2. Then, **project** the solution to the integer space.
+
+::: {.notes}
+The relaxation keeps the same budget and copy limit but lets each weight take any real value between zero and $L$. A fractional weight of 1.4 means "this record counts 1.4 times". We optimize over this continuous set, then come back to whole records at the end.
+
+[Carreau, Naveiro & Caballero, §5](https://arxiv.org/html/2503.04480v1#S5).
+:::
+
+---
+
+## SGD for the continuous relaxation {#sgd-relaxation}
+
+- At each step, use stochastic gradient descent updates:
+
+$$
+w_{\text{new}} \gets \Pi_{\mathcal W}\big(w_{\text{old}} - \gamma_t\, \hat g\big)
+$$
+
+1. $\hat g$: an **unbiased estimate** of the gradient of the objective.
+2. $\gamma_t$: a learning rate.
+3. $\Pi_{\mathcal W}$: the projection onto the feasible set
+
+$$
+\mathcal W = \{w \in \mathbb R^n \mid w \succeq 0,\ \|w\|_\infty \le L,\ \|w-\mathbf 1\|_1 \le B\}.
+$$
+
+::: {.notes}
+$\mathcal W$ is the relaxed version of the budget on the attacker's problem: nonnegative weights, at most $L$ copies of any record, at most $B$ units of change in total. The projection brings a candidate back inside the budget after each step. The only missing ingredient is $\hat g$.
+:::
+
+---
+
+## SGD for the continuous relaxation {#need-unbiased-gradient}
+
+We need an unbiased estimate $\hat g$:
+
+- Minimizing the KL corresponds to minimizing:
+
+$$
+\log Z(w) -\, w^\top \mathbb E_{\pi_A(\theta)}[\ell(\theta)]
+$$
+
+where $\ell(\theta)=(\ell_1(\theta),\ldots,\ell_n(\theta))$ and $\log Z(w)$ is the log of the normalization constant.
+
+::: {.notes}
+Expand the KL divergence. The attacker's own entropy does not depend on $w$, so we drop it. What is left is the expected weighted log likelihood under the target, with a minus sign, plus the log normalizing constant.
+:::
+
+---
+
+## Estimating the gradient {#estimating-the-gradient}
+
+- The gradient of the objective is:
+
+$$
+\nabla_w \log Z(w) - \mathbb E_{\pi_A}[\ell(\theta)]
+$$
+
+- But $\log Z(w)$ is intractable...
+
+
+::: {.notes}
+The second term is an average under the target, so we can estimate it from draws of the target. The first term is the derivative of a quantity we cannot even evaluate.
+:::
+
+---
+
+## Estimating the gradient: main trick! {#the-main-trick}
+
+- The posterior $\pi_w(\theta\mid\mathbf X)$ is a **subset of an exponential family** with parameter $w$ and log-partition function $\log Z(w)$. Then:
+
+$$
+\nabla_w \log Z(w) = \mathbb E_{\pi_w}[\ell(\theta)]
+$$
+
+::: {.fragment}
+- Thus, the gradient simplifies to:
+
+$$
+\underbrace{\mathbb E_{\pi_w}[\ell(\theta)]}_{\text{current beliefs}}
+-\underbrace{\mathbb E_{\pi_A}[\ell(\theta)]}_{\text{target beliefs}}
+$$
+:::
+
+::: {.notes}
+The weighted posterior is proportional to $\pi(\theta)\exp(w^\top\ell(\theta))$. Read as a function of $w$, this is an exponential family with sufficient statistic $\ell(\theta)$, and the derivative of a log-partition function is a mean. This requires proper weighted posteriors, finite moments and differentiation under the integral. The appendix has the derivation.
+
+Give a numerical example. If record $i$ has expected log likelihood −4 under the current posterior and −1 under the target, the derivative is −3 and a descent step adds weight to that record. If the scores are reversed, the step removes weight. Records act like votes for parameter values.
+
+[Carreau, Naveiro & Caballero, §5](https://arxiv.org/html/2503.04480v1#S5).
+:::
+
+---
+
+## Gradient estimation {#gradient-estimation}
+
+- Unbiased gradient estimate:
+
+$$
+\hat g = \frac{1}{P}\sum_{p=1}^{P} \ell\big(\theta^{(p)}\big) - \frac{1}{Q}\sum_{q=1}^{Q} \ell\big(\tilde\theta^{(q)}\big)
+$$
+
+- With samples: $\theta^{(p)} \sim \pi_w(\theta\mid\mathbf X)$ (MCMC) and $\tilde\theta^{(q)} \sim \pi_A(\theta)$.
+
+- Interestingly, **we do not need closed-form expressions** for either the posterior or the target distribution!
+
+
+::: {.notes}
+The first average uses MCMC draws from the current weighted posterior, exactly the draws the DM would compute anyway. The second uses draws from the attacker's target. Because the weights change gradually, each MCMC run can start from the previous draws, which shortens burn-in.
+:::
+
+---
+
+## Convexity {#convexity-and-hessian}
+
+- Moreover, the Hessian of the objective is:
+
+$$
+\nabla^2_w \log Z(w) = \operatorname{Cov}_{\pi_w}\big(\ell(\theta),\ell(\theta)\big) \succeq 0
+$$
+
+- The Hessian is positive semidefinite:
+    - The objective function is **convex** (relaxed).
+    - Convergence results for stochastic gradient descent apply!
+
+
+::: {.notes}
+The second derivative of a log-partition function is a covariance, and a covariance matrix is positive semidefinite. So the relaxed problem is convex and the usual guarantees for projected SGD apply. Convexity of the continuous problem leaves the integer search open; that is the last step.
+:::
+
+
+
+<!--
+---
+## Rounding to an integer solution {#rounding}
+
+Solve a constrained rounding problem to find the integer feasible solution $w^*$ closest to the relaxed solution $w$:
+
+$$
+w^* = \arg\min_{w' \in \mathcal W\cap\mathbb Z^n_{\geq 0}} \|w'-w\|^2_2
+$$
+
+::: {.fragment}
+- **Optimal rounding solution** exists in closed form:
+
+$$
+w^*_i = 1 + \operatorname{sign}(w_i - 1)\big(\lfloor |w_i - 1| \rfloor + \alpha_i\big)
+$$
+:::
+
+::: {.notes}
+Here $\alpha_i=1$ rounds up the largest fractional parts above one half, as far as the budget allows, and $\alpha_i=0$ otherwise. Rounding is measured from one, the unchanged weight, so it never spends budget on records the relaxation left alone.
+:::
+
+  -->
+
+
+---
+
+## Putting it together {#from-gradients-to-edits}
+
+1. **Relax:** allow fractional weights $w\in\mathcal W$.
+
+2. **Iterate:** sample $\pi_w$ by MCMC, estimate $\hat g$, take a step, project back onto feasible set. Store result as $w$.
+
+3. **Round** $w$ to the closest feasible integer edits (closed form).
+
+$$
+w^*_i = 1 + \operatorname{sign}(w_i - 1)\big(\lfloor |w_i - 1| \rfloor + \alpha_i\big)
+$$
+
+
+
+::: {.notes}
+This two-stage scheme is SGD-R2 (SGD rounded relaxation). Variants take integer steps directly, guided by the same gradient. The Mexico result used one of them, second-order integer-steps coordinate descent. The appendix lists the variants and the FGSM baseline. Whatever the search, we refit the model on the final integer edits before reporting a result.
+
+[Carreau, Naveiro & Caballero, AISTATS 2025](https://arxiv.org/abs/2503.04480).
+:::
+
+---
+
+## Back to the microcredit decision {#back-to-the-mexico-microcredit-data}
+
+::: {.columns}
+::: {.column width="53%"}
+![](images/microcredit1.jpeg){height=390 fig-align="center" fig-alt="Green original and blue edited effect distributions share the left axis. The red target lies far to the right of the axis break."}
+:::
+::: {.column width="47%"}
+- Only **20 records** deleted or replicated.
+- Mean effect: **−4.71 → +6.28**, above the threshold **2**.
+- The DM now **expands**.
+:::
+:::
+
+::: {.takeaway}
+Editing just **0.12%** of genuine records **flips the decision**!
+:::
+
+::: {.notes}
+Green is the original fit, blue the edited fit and red the attacker's target. The horizontal axis has a break before the distant target, near 10,000. The edited posterior moved far enough for the mean to cross 2, which was all that the expansion decision required. The target worked as a direction to push the mean, not as a belief anyone needed to reach.
+
+No value was fabricated, yet the same rule now favours expansion. After refitting, the expected utility of expanding is $6.28-2=+4.28$, against $-6.71$ on the original data; not expanding still yields zero. The edited 95% credible interval is $[0.02,12.43]$. The search used second-order integer-steps coordinate descent (2O-ISCD) with at most 2 copies per record. A budget of 20 sufficed in this search. It does not establish a minimum for changing this decision.
+
+[Carreau, Naveiro & Caballero, §6.3 and supplementary Fig. 18](https://arxiv.org/html/2503.04480v1#S6.SS3).
+:::
+
+---
+
+## What did the attacker actually need? {#what-did-the-attacker-need}
+
+The decision depends on the posterior only through $\mathbb E[\beta_1\mid D]$.
+
+Yet KL asks the attacker for a **full joint target** over $(\beta_0,\beta_1,\sigma)$...
+
+::: {.prompt}
+Attackers often care about **a few posterior quantities**. Can we target just those?
+:::
+
+::: {.notes}
+In Mexico the target near 10,000 was a device to drag the mean across 2. With three parameters, writing down a joint target is a nuisance. In the radon example the model has 90 parameters and the decision depends on a single expected utility. Matching a whole distribution can also require more edits than the goal needs, and it commits the attacker to details that are irrelevant to that goal.
+
+[Naveiro, Caballero & Maroñas, §2](https://arxiv.org/abs/2611.19557).
+:::
+
+---
+
+## Maximum mean discrepancy {#poison-mmd-connection}
+
+Instead of KL, minimize MMD:
+
+$$
+\operatorname{MMD}_k(P,Q)
+=\sup_{\|f\|_{\mathcal H_k}\leq1}
+  \left|\mathbb E_P[f]-\mathbb E_Q[f]\right|.
+$$
+
+The kernel $k$ determines which functions we consider.
+
+::: {.takeaway}
+Same edits and budget as before. New objective: minimize $\operatorname{MMD}_k^2(\pi_A,\pi_w)$.
+:::
+
+::: {.notes}
+Read the formula from the inside out. Pick a function, average it under each distribution, and compare. Then ask which allowed function gives the largest difference. The bound on its norm prevents an arbitrary change of units from making the answer arbitrarily large. The space generated by the kernel is a reproducing kernel Hilbert space.
+
+The constraints on the edits are the same as before: we replace KL with the squared MMD. The next slide shows a kernel that sees only the quantities the attacker cares about.
+
+**Sources**
+
+[Gretton et al., *A Kernel Two-Sample Test*](https://www.jmlr.org/papers/v13/gretton12a.html). [Naveiro, Caballero & Maroñas, posterior attraction with MMD, §3](https://arxiv.org/html/2611.19557v1#S3).
+:::
+
+---
+
+## Targeting selected moments {#poison-moment-matching}
+
+For a linear kernel in $h(\theta)$: $k(\theta,\theta')=h(\theta)^\top h(\theta')$, the MMD is:
+
+$$
+\operatorname{MMD}_k^2(\pi_A,\pi_w)
+=\big\|\mathbb E_{\pi_w}[h(\theta)]-m\big\|_2^2,
+\qquad m=\mathbb E_{\pi_A}[h(\theta)].
+$$
+
+- $h(\theta)=\beta_1$ targets the **mean effect**.
+- $h(\theta)=\mathbf 1\{\beta_1<2\}$ targets the **probability of a net loss**.
+
+::: {.takeaway}
+Only the numbers $m$ are needed. Parameters outside $h$ need **no target**.
+:::
+
+::: {.notes}
+In this finite feature space, the mean embedding is simply the vector of average feature values. The indicator feature uses the cost of 2: a net loss means the effect falls below it. If several quantities matter, include several features and choose their scales deliberately.
+
+The optimization only needs the target numbers $m$. Many different joint target distributions could have those same numbers. Allowing that freedom is particularly helpful when the model has hundreds of nuisance parameters. More generally, if the kernel depends on the parameters only through a block $\beta$, the objective depends on the target only through its $\beta$-marginal. KL admits no such reduction.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, moment-matching kernel, §3.2](https://arxiv.org/html/2611.19557v1#S3.SS2).
+:::
+
+---
+
+## The gradient is a covariance {#mmd-gradient}
+
+For any kernel, the gradient is a **covariance under the current posterior**:
+
+$$
+\begin{aligned}
+&\nabla_w\operatorname{MMD}_k^2(\pi_A,\pi_w)\\
+&\qquad=2\operatorname{Cov}_{\theta\sim\pi_w}\!\Big(
+\mathbb E_{\theta'\sim\pi_w}[k(\theta,\theta')]-\mathbb E_{\theta'\sim\pi_A}[k(\theta,\theta')],\
+\ell(\theta)\Big).
+\end{aligned}
+$$
+
+::: {.takeaway}
+Estimable from **posterior draws** alone, so we use the **same heuristics** as before: relax, projected SGD, round, refit.
+:::
+
+::: {.notes}
+The proof uses the same structure as before. The weighted posterior is an exponential family in $w$, so the derivative of any posterior expectation is its covariance with the log likelihoods $\ell(\theta)$. Applying this to the three terms of the squared MMD gives the formula. The first argument compares how close $\theta$ is, through the kernel, to the current posterior and to the target: it is the difference of the two kernel mean embeddings. For the moment kernel it reduces to $(\mathbb E_{\pi_w}[h]-m)^\top h(\theta)$.
+
+Read the gradient. Imagine one column of posterior draws of the treatment effect and a second column giving a particular record's log likelihood at each draw. If the columns rise together and the current mean is below its target, the gradient is negative and SGD adds weight to that record. A finite deletion can change which other records matter, so we refit.
+
+The estimator splits the posterior draws in two. One half estimates the first argument together with draws from the target, the other half computes the covariance. With exact independent draws, the estimate is unbiased. The objective is no longer convex. With step size $1/(2\xi)$, where $\xi$ is the smoothness constant, projected SGD reaches an approximate stationary point: the expected squared gradient mapping is at most $8\xi(F(w_0)-F^\star)/T$ plus a term driven by the gradient variance. MCMC draws with warm starts are only approximately unbiased. Smoothness also bounds the distortion introduced by rounding.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, Lemma 1 and Theorem 1, §3.1; convergence, §4](https://arxiv.org/html/2611.19557v1#S3.SS1).
+:::
+
+---
+
+## Decisions are posterior moments {#decisions-are-moments}
+
+DM picks action with highest **posterior expected utility**:
+
+$$
+a^\star(w)=\arg\max_{a\in\mathcal A}\ \mathbb E_{\pi_w}\big[u(a,\theta)\big].
+$$
+
+To induce action $a_A$, define **utility gaps**
+
+$$
+g_j(\theta)=u(a_j,\theta)-u(a_A,\theta) \quad \text{for } j\neq A
+$$
+
+Then
+
+$$
+a^\star(w)=a_A
+\iff
+\mathbb E_{\pi_w}[g_j(\theta)]<0\quad\text{for all }j\neq A.
+$$
+
+::: {.takeaway}
+Steering the decision means pushing $|\mathcal A|-1$ **posterior moments below zero**.
+:::
+
+::: {.notes}
+This is the key observation of the decision part. A Bayes action depends on the posterior only through expected utilities, and expected utilities are posterior moments. Each gap compares an alternative with the action the attacker wants. A negative expected gap means the alternative loses. If all alternatives lose, the attacker's action is the unique optimum. With finitely many actions the condition is necessary and sufficient.
+
+If the utility depends on a future outcome, as it will in the radon example, first average it over that outcome conditional on $\theta$. The gaps are then functions of $\theta$ again.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, targeting decisions, §3.3](https://arxiv.org/html/2611.19557v1#S3.SS3).
+:::
+
+---
+
+## Kernel for decisions {#poison-app-decision}
+
+Achieved through $k_{\mathrm{dec}}(\theta,\theta')=\sum_{j\neq A}g_j(\theta)\,g_j(\theta')$, and **target** $m=-\gamma\mathbf 1$.
+
+<br>
+
+$$
+\operatorname{MMD}^2=\big\|\mathbb E_{\pi_w}[g]+\gamma\mathbf 1\big\|_2^2<\gamma^2
+\;\Rightarrow\;
+\mathbb E_{\pi_w}[g_j]<0\ \ \forall j\neq A.
+$$
+
+<br>
+
+- Success can be **certified** (up to MC error).
+
+::: {.notes}
+The decision kernel is a moment kernel whose features are the utility gaps. We aim below zero rather than at zero, because a tie is not the attacker's goal. The implication follows from bounding each coordinate by the Euclidean norm: every expected gap lies strictly between $-2\gamma$ and zero. The criterion is sufficient, not necessary: all gaps can be negative while the norm exceeds $\gamma$. Because the condition concerns exact expected gaps, Monte Carlo estimates need their own error assessment. The attack is fully specified by the margin. No target posterior is required. The gradient is the covariance formula from two slides ago.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, targeting decisions, §3.3](https://arxiv.org/html/2611.19557v1#S3.SS3).
+:::
+
+
+---
+
+## A planning decision near the Meuse {#poison-spatial-example}
+
+Imagine a regulator deciding whether to allow **new homes near Meuse river**.
+
+- The regulator has (spatially referenced) soil measurements from the floodplain. 
+
+- They want to understand how **flooding and terrain relate to zinc concentration** in the soil.
+
+::: {.prompt}
+Is the evidence strong enough to **restrict building** on frequently flooded land?
+:::
+
+::: {.notes}
+Establish the actor, the evidence and the decision before introducing any attacker. The samples come from the floodplain near Stein, in the south of the Netherlands. Polluted sediment carried by the river settles mostly close to the bank and in low-lying areas, so flooding frequency is a natural suspect. This is a hypothetical policy scenario built around a real soil dataset and the manuscript's fitted model. It is not an account of an actual planning decision.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, Meuse case study, §6.2](https://arxiv.org/html/2611.19557v1#S6.SS2). Illustrative regulator and planning rule.
+:::
+
+---
+
+## The evidence: 152 soil samples {#poison-spatial-data}
+
+Each observation is a **topsoil sample** taken at a location $s_i\in\mathbb R^2$.
+
+- **Response:** log-zinc concentration.
+
+- **Flooding:** FFREQ $=1$ if flooded every 1–2 
+years, $0$ if flooded less often.
+
+- **Terrain:** river distance, elevation, organic matter, etc.
+
+::: {.takeaway}
+Nearby samples resemble each other, so the model needs a **spatial effect**.
+:::
+
+::: {.notes}
+A row is a sampled location, not a person or a region. Concentrations are measured in milligrams per kilogram of soil before the log transformation. In the manuscript DIST_SQ means square-root distance, not distance squared. Elevation and organic matter are standardized. The analysis uses 152 retained observations.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, Bayesian spatial regression, §6.2](https://arxiv.org/html/2611.19557v1#S6.SS2). Meuse soil survey.
+:::
+
+---
+
+## Spatial model {#poison-spatial-model}
+
+$$
+\begin{aligned}
+y_i&=x_i^\top\beta+v(s_i)+\varepsilon_i,
+&\varepsilon_i&\sim\mathcal N(0,\sigma_\varepsilon^2),\\
+v&\sim\mathcal{GP}\big(0,\ \sigma_v^2\,e^{-\phi\|s-s'\|_2}\big),
+&\beta_j&\sim\mathcal N(0,10^2),\\
+\sigma_\varepsilon,\sigma_v&\sim\mathrm{HalfCauchy}(5),
+&\phi&\sim\mathrm{LogNormal}(0,1).
+\end{aligned}
+$$
+
+- $x_i$: flooding and terrain covariates. $s_i$: location.
+- No closed form: we sample $(\beta,v,\sigma_\varepsilon,\sigma_v,\phi)$ with **NUTS**.
+
+::: {.takeaway}
+Clean data: $\beta_{\mathrm{FFREQ}}\in[0.18,\,0.66]$ (95%), so **restrict building**.
+:::
+
+::: {.notes}
+Read the first line in ordinary language: measured features, a spatial effect, and remaining variation. The spatial effect is a Gaussian process with exponential covariance, so nearby sites have similar effects. The manuscript writes $u(s)$ for the field. Here $v(s)$ avoids confusion with utility. Unknown covariance parameters make this a nonconjugate model, so every refit needs MCMC. The clean posterior mean of the flooding coefficient is 0.42 and its interval lies wholly above zero, so the illustrative rule restricts building. It is a conditional association, not a causal effect of flooding.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, nonconjugate spatial regression, §6.2](https://arxiv.org/html/2611.19557v1#S6.SS2).
+:::
+
+---
+
+## A developer wants to build {#poison-spatial-attacker}
+
+The developer's land is **frequently flooded**. Positive flooding effect blocks the project.
+
+- **Goal:** move the posterior mean of $\beta_{\mathrm{FFREQ}}$ to zero. 
+
+- **Access:** delete at most **20 sites**.
+
+- **Method:** moment-matching MMD attack with kernel with $h(\theta)=\beta_{\mathrm{FFREQ}}$, $m=0$.
+
+
+::: {.notes}
+Introduce the attacker only now. Whoever commissions or compiles a survey decides which samples reach the planner, so omission is a realistic lever. The algorithm relaxes binary deletion weights, estimates directions from posterior draws, updates and rounds to a feasible deletion set, then refits. The NUTS chains are warm-started between iterations. The target is the flooding coefficient's mean, not a full posterior and not the decision itself, so we must inspect the refitted interval to see whether the rule changes. Twenty records are about 13% of this dataset, a much larger fraction than in Mexico.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, selected Adam-R2 attack with $B=20$, §6.2](https://arxiv.org/html/2611.19557v1#S6.SS2). The developer scenario is illustrative.
+:::
+
+---
+
+## Twenty deletions lift the restriction {#poison-spatial-posteriors}
+
+::: {.columns}
+::: {.column width="45%"}
+![](assets/spatial-flooding-panel.svg){width=415 fig-alt="The original blue flooding-coefficient density lies mainly above zero. The edited orange density is centered close to zero."}
+:::
+::: {.column width="55%"}
+Refit after deleting the 20 selected sites:
+
+| | Mean | 95% interval |
+|:---|---:|:---:|
+| [Original]{.series-original} | 0.42 | $[0.18,\,0.66]$ |
+| [Edited]{.series-edited} | 0.05 | $[-0.21,\,0.30]$ |
+:::
+:::
+
+::: {.takeaway}
+Omitting **20 of 152 sites (13.2%)** would lift the planner’s restriction.
+:::
+
+::: {.notes}
+Point to the blue distribution, then the orange one. The target is a mean of zero, so we must still check the interval to understand what a planner would do. The reported deletions account for 13.2% of the sites. The planning rule is illustrative. The scientific result concerns the strength of the conditional flooding association.
+
+The displayed values come from the selected budget-20 Adam-R2 run. The appendix shows how results vary by budget and method.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, Meuse refit and flooding-coefficient panel, Fig. 5](https://arxiv.org/html/2611.19557v1#S6.SS2).
+:::
+
+---
+
+## Which sites were deleted? {#poison-spatial-deleted}
+
+::: {.columns}
+::: {.column width="48%"}
+![](assets/spatial-map.svg){width=500 fig-alt="Map of the 152 Meuse soil samples, colored by flood class and sized by zinc. The 20 deleted sites are circled in black."}
+:::
+::: {.column width="52%"}
+- Spread **along the river**, from **both** flooding classes.
+
+- Only **8** are among the 20 sites that most support the effect (frequently flooded with very low zinc or rarely flooded with very high zinc).
+
+- Deleting those 20 instead leaves $[0.05,\,0.48]$: the restriction **stays**.
+:::
+:::
+
+::: {.notes}
+Circled sites are the deletions. Obvious outliers would be frequently flooded sites with very high zinc, or rarely flooded sites with very low zinc. The manuscript compares the attack with a naive baseline that scores each site by how strongly it supports a positive flooding effect and deletes the 20 highest scores. That baseline only lowers the posterior median of the flooding coefficient to 0.27, with a 95% interval of [0.05, 0.48], still wholly positive. The optimized attack drives the median to 0.04. The attack exploits the interplay between flooding, the terrain covariates and the spatial field, not univariate extremes. There is some collateral movement in the distance and elevation coefficients, but the change is clearly largest for flooding.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, Meuse site map and support-score diagnostics, Appendix](https://arxiv.org/html/2611.19557v1#S6.SS2).
+:::
+
+---
+
+## Attacking the recorded locations {#poison-spatial-ba}
+
+<!-- TODO: move this one to appendix and put a link here. -->
+
+::: {.columns}
+::: {.column width="48%"}
+![](assets/spatial-ba-location-changes.png){height=440px fig-alt="Original Bayesian Analysis figure: dashed lines connect original site circles to altered coordinate crosses, colored by flood class, with marker sizes indicating zinc concentration."}
+:::
+::: {.column width="52%"}
+- The attacker **moves recorded coordinates**, by at most 1 km. Measurements stay fixed.
+
+- Distances change, and the flooding interval then **contains zero**.
+
+- In spatial models, **locations are data too**.
+
+:::
+:::
+
+::: {.notes}
+This figure comes from the supplementary material of the Bayesian Analysis paper. It shows the sparse EPA case with b1=40 coordinate entries and per-coordinate bound b3=1 kilometer, not 40 deleted sites. A site may have one or both coordinates changed. Dashed lines join original and altered sites. Circles mark original positions, crosses the altered positions, blue denotes FFREQ=0, orange FFREQ=1, and marker size represents zinc. The model treats the spatial covariance hyperparameters as fixed and admits conjugate calculations; EPA minimizes KL from the tainted posterior to the target, unlike the forward KL introduced earlier. The supplementary text reports an attacked flooding interval containing zero. Moving recorded coordinates changes the spatial covariance and how the model attributes differences between samples. Covariates such as river distance remain fixed in this illustrative experiment, even though real location changes could imply changes in those covariates. Do not conflate this coordinate attack with MMD data deletion. Transition: “Now a hierarchical model, where the decision itself is the target and the attacker may not touch the relevant records.”
+
+**Sources:** Caballero, Naveiro & Lunday, [Bayesian Analysis](https://doi.org/10.1214/26-BA1585), supplementary spatial example and original location-change figure.
+:::
+
+---
+
+## A new home in Lake County {#poison-radon-model}
+
+A regulator must decide whether a **new home** in Lake County, Minnesota, needs **radon remediation**.
+
+- Radon is a radioactive gas. Exposure increases **lung cancer** risk.
+
+- Regulater has data from **919 homes in 85 counties**.
+
+- Each record gives the county, floor level and log-radon measurement. County-level soil uranium suppliesadditional info.
+
+::: {.prompt}
+Lake County has only **9** surveyed homes. How can it borrow information from the others?
+:::
+
+::: {.notes}
+Introduce one home and one decision. According to the EPA, radon is the leading cause of lung cancer among non-smokers and the second leading cause overall. It comes from the decay of uranium in soil and rock, which is why county soil uranium is a predictor. The retained dataset contains 919 complete cases across 85 counties, only 9 of them in Lake County. The floor indicator records whether the measurement was taken in the basement or on the first floor. The numerical decision model below is a research illustration, not a remediation guideline.
+
+**Sources**
+
+[Naveiro, Caballero & Maroñas, Minnesota radon case, §6.3](https://arxiv.org/html/2611.19557v1#S6.SS3). [Gelman & Hill, radon data](https://doi.org/10.1017/CBO9780511790942). [EPA, radon health risks](https://www.epa.gov/radon/health-risk-radon).
+:::
+
+---
+
+## A hierarchical model {#poison-radon-hierarchy}
+
+$$
+\begin{aligned}
+y_{ij}\mid\theta&\sim\mathcal N\big(\alpha_j+\beta_{\mathrm{floor}}x_{ij},\ \sigma_y^2\big),\\
+\alpha_j&\sim\mathcal N\big(\mu_\alpha+\beta_{\mathrm{uranium}}U_j,\ \sigma_\alpha^2\big),\\
+\mu_\alpha&\sim\mathcal N(0,5^2),\qquad \beta_{\mathrm{floor}},\beta_{\mathrm{uranium}}\sim\mathcal N(0,1),\\
+\sigma_\alpha,\sigma_y&\sim\mathrm{HalfNormal}(1).
+\end{aligned}
+$$
+
+- $y_{ij}$: log-radon of home $i$ in county $j$. $x_{ij}=1$: first floor. $U_j$: county log-uranium.
+- **Partial pooling:** Lake's **intercept** combines its 9 homes with the trend learned from **all** counties.
+
+::: {.notes}
+This is the model of Gelman and Hill. $U_j$ is standardized county log-uranium. For sampling we use the equivalent noncentred form $\alpha_j=\mu_\alpha+\beta_{\mathrm{uranium}}U_j+\sigma_\alpha z_j$ with $z_j\sim\mathcal N(0,1)$, which NUTS explores more easily. The county intercepts are linked twice: through the shared uranium trend and through the shrinkage scale $\sigma_\alpha$. A county with few homes is pulled towards the trend. A county with many homes keeps an intercept close to its own data. The floor effect and the noise scale $\sigma_y$ are also shared. With the 85 county effects, the model has 90 parameters. We sample it with NUTS.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, hierarchical radon model, §6.3](https://arxiv.org/html/2611.19557v1#S6.SS3).
+:::
+
+---
+
+## The regulator's decision {#poison-radon-decision}
+
+New Lake County basement: $\tilde y\mid\theta\sim\mathcal N(\alpha_{\mathrm{Lake}},\sigma_y^2)$.
+
+| Action | Utility |
+|:---|:---|
+| Remediate | $-2000$ |
+| No action | $-\min\{700\,e^{\tilde y},\ 50{,}000\}$ |
+
+Utility gap:
+
+$$
+g(\theta)=\mathbb E\big[\min\{700\,e^{\tilde y},\ 50{,}000\}\mid\theta\big]-2000.
+$$
+
+::: {.takeaway}
+Clean data: $\mathbb E[g\mid D]=+188.4>0$, so **remediate**.
+:::
+
+::: {.notes}
+Utilities are negative costs. Remediation costs 2,000. Without it, the cost grows with radon exposure, converted at 700 per unit of radon and capped at 50,000. The cap is reached at about 71 pCi/L, above every measurement in the survey, and it keeps the gap bounded so that the moment conditions hold. The conditional expectation has a closed form. The gap is the utility of remediation minus that of no action, so a positive posterior mean favours remediation. The clean expected exposure cost is 2,188.4, above 2,000, but not by much. Lake County was chosen because its decision is close.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, decision utilities, §6.3 and Appendix G](https://arxiv.org/html/2611.19557v1#S6.SS3). Assumed costs in common monetary units.
+:::
+
+---
+
+## The attacker cannot touch Lake County {#poison-radon-attacker}
+
+A developer building in Lake County wants **no remediation**, to save its cost.
+
+- Delete at most $B$ homes, **only outside Lake County**: Lake's records stay intact.
+
+- **Decision kernel** with the gap $g(\theta)$ and target $m=-50$.
+
+::: {.prompt}
+Can deleting evidence **elsewhere** flip the decision **here**?
+:::
+
+::: {.notes}
+Think of anyone who curates the statewide survey database. The restriction makes the attack harder to detect: anyone auditing Lake County's own records finds nothing. The target action is no remediation, so the single gap must become negative. The margin of 50 asks for a clear reversal rather than a tie. SGD-R2 runs for at most 24 iterations, estimating each gradient from 600 warm-started NUTS draws. Ask the audience to predict how many deletions it takes.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, restricted radon attack, §6.3 and Appendix G](https://arxiv.org/html/2611.19557v1#S6.SS3).
+:::
+
+---
+
+## Seven deletions outside Lake County {#poison-radon-result}
+
+![](assets/radon-gap-slide.svg){width=1160 fig-align="center" fig-alt="Posterior of the utility gap for the Lake County home. With clean data, the blue density lies mostly right of zero, with mean +188.4, so remediation wins. After seven deletions in other counties, the orange density has mean −23.9, left of zero, so no remediation wins."}
+
+::: {.takeaway}
+Omitting **7 of 919 homes (0.76%)** (outside Lake County!), flips the decision to **no remediation**.
+:::
+
+::: {.notes}
+Define the gap before reading its sign. It is the utility of remediation minus the utility of no action. The original positive mean favours remediation. With seven deletions in five other counties, the estimated gap favours taking no action. The mirrored densities are a plotting convention, and the labels at the top mark the two decision regions. The curves are redrawn from the paper's figure.
+
+Adding 2,000 to the two gap estimates gives expected exposure costs of 2,188.4 and 1,976.1. With six deletions the search returned an estimated mean gap of about zero. Seven was the first budget at which this search found a clear reversal. The reported estimates average four independent chains of 5,000 draws, with Monte Carlo standard errors around 2. The edited mean crosses the decision boundary, although it falls short of the desired margin of −50. Establishing a global minimum would require a bound on all feasible smaller edits.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, Lake County utility gap, Fig. 6](https://arxiv.org/html/2611.19557v1#S6.SS3).
+:::
+
+---
+
+## Hierarchy is a double-edged sword..{#poison-radon-sword}
+
+![](assets/radon-county-costs-slide.svg){width=1160 fig-align="center" fig-alt="Expected health cost of a new basement home in each of the 85 counties, against county soil uranium, with clean data (open blue circles) and after the seven deletions (filled orange dots). Orange arrows mark the five counties that lost homes: Carver, Cottonwood, Marshall, McLeod and St. Louis. Lake County, with no homes deleted, falls from 2,188 to 1,976, below the remediation cost of 2,000; an inset zooms on that change."}
+
+::: {.takeaway}
+Partial pooling lets Lake **borrow strength** from other counties but also lets an attacker affect Lake's county inference without touching its records!
+:::
+
+::: {.notes}
+This is the central message of the example. With clean data, partial pooling is what makes the Lake County prediction reliable: a county with few homes borrows strength from the rest of the state. Under attack, the same links carry the manipulation. Each county appears twice: its expected health cost for a new basement home with clean data (open circle) and after the attack (filled dot). The orange arrows mark the counties that lost homes: Carver (two), Cottonwood, Marshall (two), McLeod and St. Louis. Every county moves, not only those with deletions. Lake, the navy diamond, crosses the 2,000 line; the inset zooms on it, from 2,188 to 1,976. The values are read from the paper's figure. The appendix splits Lake's drop into a lower intercept and a smaller predictive variance. Costs fall in most of the attacked counties but rise in Carver, whose deleted homes had low radon. The attack is not simply removing high readings.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, county expected health costs, Appendix G](https://arxiv.org/pdf/2611.19557).
+:::
+
+---
+
+## Conclusions
+
+- Novel poisoning attacks on Bayesian models.
+
+- Applicable to any Bayesian model with MCMC sampling capability.
+
+- Deletion/replication of few (strategically chosen) records can flip Bayesian **decisions**!
+
+- **Partial pooling** in hierarchical models is a **double-edged sword.**
+
+- These tools can **audit** a decision: how few records must change before it flips?
+
+::: {.notes}
+Bring back the doctor. Deleting one inconvenient patient is exactly the manipulation we studied. The same search that finds an attack tells an analyst how fragile a conclusion is to the deletion or replication of a handful of records. This connects to the finite-sample robustness literature of Broderick and coauthors, which asks how few observations must be dropped before a conclusion changes.
+
+[Naveiro, Caballero & Maroñas, §7](https://arxiv.org/html/2611.19557v1#S7). [Broderick, Giordano & Meager, *An Automatic Finite-Sample Robustness Metric*](https://arxiv.org/abs/2011.14999).
+:::
+
+---
+
+## Future Research Directions
+
+- **Cheaper attacks:** every SGD step needs fresh MCMC draws...
+
+- **Richer manipulations:** combine deletions and replications with perturbations of covariates.
+
+- **Defences** against poisoning:
+
+  * Attacker-agnostic: gen-Bayes.
+  * Attacker-aware: hierarchical model including original data as latent variables.
+
+
+::: {.notes}
+Bayesian defences that model the attacker through an adversarial channel exist for evasion. Extending them to poisoning, with attacks like ours as the opponent model, is a natural next step. Robustness audits of high-stakes decisions are the defensive use of the same machinery.
+
+[Naveiro, Caballero & Maroñas, §7](https://arxiv.org/html/2611.19557v1#S7).
+:::
+
+---
+
+## Thank You!
+
+Questions are welcome!
+
+📧 **roi.naveiro@cunef.edu**
+🌐 [https://github.com/roinaveiro](https://github.com/roinaveiro)
+
+<div class="centered-figure">
+  <a href="ie-appendix.html#/appendix-start" data-preview-link="false" title="Open the technical appendix"><img src="images/ubiña.jpg" alt="Peña Ubiña. Open the technical appendix." style="max-width: 45%;"></a>
+  <div class="centered-caption">Peña Ubiña (León)</div>
+</div>
+
+::: {.notes}
+Allow four minutes for questions. Click the mountain to open the technical appendix with the derivations, the integer heuristics, the Boston example, further details on each case study (including how Lake County's cost fell) and the evasion attack on Bayesian neural networks.
+:::

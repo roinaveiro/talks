@@ -1,0 +1,48 @@
+# Run `quarto preview ie.qmd` to edit, or `quarto render` to build both decks.
+project:
+  type: default
+  render:
+    - ie.qmd
+    - ie-appendix.qmd
+
+lang: en
+filters:
+  - filters/local-references.lua
+format:
+  revealjs:
+    theme: default
+    logo: assets/cunef-logo.png
+    footer: '[https://roinaveiro.github.io/](https://roinaveiro.github.io/)'
+    slide-level: 2
+    width: 1280
+    height: 720
+    margin: 0
+    center: false
+    auto-stretch: false
+    transition: none
+    background-transition: none
+    slide-number: c/t
+    show-slide-number: all
+    controls: false
+    progress: true
+    hash: true
+    history: true
+    navigation-mode: linear
+    keyboard: true
+    overview: true
+    touch: true
+    help: true
+    menu: true
+    preview-links: false
+    # Local maths resources are embedded by Quarto itself, including fonts.
+    html-math-method:
+      method: katex
+      url: assets/vendor/katex/
+    embed-resources: true
+    self-contained-math: true
+    pdf-separate-fragments: false
+    pdf-max-pages-per-slide: 1
+
+execute:
+  echo: false
+  warning: false

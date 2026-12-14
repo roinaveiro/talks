@@ -1,0 +1,163 @@
+/* Shared by the IE talk and its technical appendix. */
+.reveal {
+  --ie-navy: #004369;
+  --ie-teal: #1c7984;
+  --ie-pale: #eff6f6;
+  --ie-rule: #d5dfe1;
+  --r-link-color: var(--ie-teal);
+  --r-link-color-hover: var(--ie-navy);
+  --r-main-font-size: 44px;
+  font-size: var(--r-main-font-size);
+}
+
+.reveal .slides section.slide {
+  box-sizing: border-box;
+  padding: 34px 60px 64px;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.reveal .slides section.slide h2 {
+  margin: 0 0 0.30em;
+  color: var(--r-heading-color);
+  font: 650 1.55em/1.10 var(--r-main-font);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.reveal .slides section.slide p {
+  margin-block: 0 0.36em;
+  line-height: inherit;
+}
+
+.reveal .slide strong {
+  color: var(--ie-navy);
+  font-weight: 650;
+}
+
+.reveal .slides section.slide :is(ul, ol) {
+  margin: 0 0 0.30em 1.05em;
+  padding-left: 0.08em;
+}
+
+.reveal .slides section.slide li {
+  margin: 0.18em 0;
+  padding-left: 0.08em;
+  line-height: 1.2;
+}
+
+.reveal .slides section.slide li > p,
+.reveal .slides section.slide :is(.takeaway, .research-question, .prompt, blockquote) p:last-child {
+  margin-bottom: 0;
+}
+
+.reveal .slides section.slide li > :is(ul, ol) {
+  margin-block: 0.12em 0;
+}
+
+.reveal .slide .columns {
+  align-items: center;
+  gap: 0.65em;
+}
+
+.reveal .slide .column { min-width: 0; flex-shrink: 1; }
+.reveal .slides section.slide .column :is(ul, ol) { margin-left: 0.90em; }
+
+.reveal .slides .slide img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.reveal .slide figure,
+.reveal .slide .quarto-figure { margin: 0; }
+
+.reveal .slide figcaption,
+.reveal .slide .centered-caption {
+  margin-top: 0.24em;
+  color: #555;
+  font-size: 0.72em;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.reveal .slide .statement {
+  margin: 0.64em 0;
+  color: var(--ie-navy);
+  font-size: 1.30em;
+  line-height: 1.18;
+}
+
+.reveal .slide :is(.takeaway, .research-question, blockquote) {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0.45em 0 0;
+  padding: 0.26em 0.52em;
+  border: 0;
+  border-left: 4px solid var(--ie-teal);
+  background: var(--ie-pale);
+  box-shadow: none;
+  color: var(--r-main-color);
+  font-size: 0.96em;
+  font-style: normal;
+}
+
+.reveal .slide .prompt,
+.reveal .slide .research-question {
+  color: var(--ie-navy);
+  font-size: 1.08em;
+  font-weight: 600;
+}
+
+.reveal .slide .prompt { margin-top: 0.35em; }
+.reveal .slide .katex { font-size: 1.04em; }
+.reveal .slide .katex-display { margin: 0.38em 0; }
+
+.reveal .slide table {
+  width: 100%;
+  margin: 0.44em 0;
+  border-collapse: collapse;
+  font-size: 0.90em;
+  line-height: 1.16;
+}
+
+.reveal .slide table :is(th, td) { padding: 0.23em 0.42em; vertical-align: middle; }
+.reveal .slide table th {
+  border-bottom: 2px solid var(--ie-teal);
+  color: var(--ie-navy);
+  font-weight: 650;
+}
+.reveal .slide table td { border-bottom: 1px solid var(--ie-rule); }
+.reveal .slide table tr:last-child td { border-bottom: 0; }
+
+.reveal .series-original { color: #23689b; }
+.reveal .series-edited { color: #a64c00; }
+.reveal .slide .digit-pair { justify-content: center; text-align: center; }
+.reveal .slides section.slide .digit-pair p { margin-block: 0.16em; }
+.reveal .slide .return-link { color: #555; font-size: 0.74em; }
+
+/* Appendix evasion example: two image pairs side by side. */
+.reveal .evasion-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8em;
+  margin-top: 0.2em;
+}
+.reveal .evasion-case { text-align: center; }
+.reveal .evasion-images {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2em;
+}
+.reveal .slides .slide .evasion-images img {
+  display: inline-block;
+  height: 215px;
+  width: auto;
+  margin: 0;
+}
+.reveal .slides section.slide .evasion-case p {
+  margin-top: 0.25em;
+  font-size: 0.82em;
+}

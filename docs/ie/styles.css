@@ -1,0 +1,56 @@
+/* Layouts used by the main talk. Typography and callouts live in deck.css. */
+.reveal #title-slide {
+  box-sizing: border-box;
+  padding-inline: 52px;
+}
+
+.reveal #title-slide h1 {
+  max-width: 1100px;
+  margin: 0 auto 0.32em;
+  font-size: 2.15em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.reveal #title-slide p { line-height: 1.23; }
+.reveal #title-slide .subtitle {
+  margin: 0 0 0.75em;
+  color: #555;
+  font-size: 0.82em;
+}
+
+.reveal #bayesian-poisoning-question .research-question {
+  max-width: 24em;
+  margin: 1.65em auto 0;
+  padding: 0.5em 0.72em;
+  font-size: 1.16em;
+  text-wrap: balance;
+}
+
+.reveal .centered-figure { text-align: center; }
+.reveal .centered-figure img { margin-inline: auto; }
+
+/* Centred transition slides between parts of the talk. */
+.reveal .slides section.slide.transition-slide { text-align: center; }
+.reveal .slides section.slide.transition-slide h2 {
+  max-width: 15em;
+  margin: 0 auto;
+  color: var(--ie-navy);
+  font-size: 1.75em;
+  text-align: center;
+}
+.reveal .slides section.slide.transition-slide h2::after {
+  content: "";
+  display: block;
+  width: 2.4em;
+  height: 4px;
+  margin: 0.42em auto 0;
+  background: var(--ie-teal);
+}
+.reveal .slides section.slide.transition-slide .transition-sub {
+  max-width: 22em;
+  margin: 0.9em auto 0;
+  color: var(--r-main-color);
+  font-size: 1.0em;
+  text-wrap: balance;
+}

@@ -1,0 +1,434 @@
+---
+pagetitle: "Steering Bayesian Inferences and Decisions through Data Poisoning — Technical Appendix"
+format:
+  revealjs:
+    css: deck.css
+---
+
+## Technical appendix {#appendix-start}
+
+::: {.columns}
+::: {.column width="53%"}
+**Derivations and algorithms**
+
+- [Forward KL and convexity](#poison-app-kl)
+- [Integer heuristics](#app-heuristics)
+- [Influence of one record](#poison-app-covariance)
+- [Computing MMD with a kernel](#poison-app-mmd)
+:::
+::: {.column width="47%"}
+**Examples**
+
+- [Boston housing](#app-boston)
+- [Meuse: deletion budgets](#poison-app-spatial-budget)
+- [Radon: the omitted homes](#poison-app-radon-homes)
+- [Radon: how Lake's cost fell](#poison-radon-decomposition)
+- [Evasion: attacking uncertainty](#evasion-uncertainty)
+:::
+:::
+
+::: {.return-link}
+[Return to the talk](ie.html#/thank-you)
+:::
+
+::: {.notes}
+These slides are available during questions. The menu opens each topic, and the return link takes you to the closing slide of the talk.
+:::
+
+
+## Why forward KL is convex {#poison-app-kl}
+
+Let $\ell(\theta)$ collect the observation log likelihoods. Up to a constant in $w$,
+
+$$
+\begin{aligned}
+F(w)&=\log Z(w)-w^\top\mathbb E_{\pi_A}[\ell(\theta)],\\
+\nabla F(w)&=\mathbb E_{\pi_w}[\ell(\theta)]-\mathbb E_{\pi_A}[\ell(\theta)],\\
+\nabla^2 F(w)&=\operatorname{Cov}_{\pi_w}\!\big(\ell(\theta),\ell(\theta)\big)
+                 \succeq 0.
+\end{aligned}
+$$
+
+::: {.takeaway}
+The covariance matrix is positive semidefinite. The continuous objective is therefore convex.
+:::
+
+::: {.return-link}
+[Return to convexity](ie.html#/convexity-and-hessian)
+:::
+
+::: {.notes}
+The density is proportional to $\pi_0(\theta)\exp(w^\top\ell(\theta))$. Integrating gives $Z(w)$. Differentiation of its logarithm gives a mean, and a second derivative gives the covariance. This uses proper weighted posteriors, finite moments and differentiation under the integral. The Hessian may be singular, and convexity of the continuous problem leaves the integer search open.
+
+**Source**
+
+[Carreau, Naveiro & Caballero, AISTATS 2025, §5](https://arxiv.org/html/2503.04480v1#S5)
+:::
+
+
+## Solution Approaches: Main Idea {#app-heuristics}
+
+We use a two-stage heuristic (SGD-R2):
+
+1. **Relaxation**: Solve continuous relaxation via projected stochastic gradient methods.
+2. **Rounding step**: Project the relaxed solution onto the integer feasible set.
+
+::: {.return-link}
+[Return to the algorithm](ie.html#/from-gradients-to-edits)
+:::
+
+---
+
+## SGD Rounded Relaxation (SGD-R2)
+
+- At each step, use stochastic gradient descent updates:
+  
+$$
+w_{\text{new}} \gets \Pi_{\mathcal{W}}\left(w_{\text{old}} - \gamma_t \hat{g}\right)
+$$
+
+where $\Pi_{\mathcal{W}}$ is the projection operator onto the feasible set
+
+$$
+\mathcal{W} = \{w \in \mathbb{R}^n \mid w \succeq 0,\, \|w\|_{\infty}\le L,\; \|w - \mathbf{1}\|_1 \leq B\}
+$$
+
+
+- Recall that the gradient could be expressed as:
+$$
+\mathbb{E}_{\pi_w}[\ell(\theta)] - \mathbb{E}_{\pi_A}[\ell(\theta)]
+$$
+
+---
+
+## SGD-R2: Gradient Estimation
+
+
+- Unbiased gradient estimate:
+
+$$
+\hat{g} = \frac{1}{P}\sum_{i=1}^P \ell(\theta_i) - \frac{1}{Q}\sum_{j=1}^Q \ell(\theta_j)
+$$
+
+- With samples: $\theta_i \sim \pi_w(\theta|\mathbf{X})$ and $\theta_j \sim \pi_A(\theta)$
+
+- Interestingly, **we do not need closed-form expressions** for the posterior or the target distribution!
+
+---
+
+## Rounding to an Integer Solution
+
+Solve constrained rounding problem to find integer feasible solution $w^*$ close to relaxed solution:
+
+$$
+w^* = \arg\min_{w' \in \mathcal{W}\cap\mathbb{Z}^n_{\geq 0}} \|w'-w\|^2_2
+$$
+
+
+- **Optimal rounding solution** exists in closed form: 
+
+$$
+w^*_i = 1 + \text{sign}(w_i - 1)(\lfloor |w_i - 1| \rfloor + \alpha_i)
+$$
+
+where $\alpha_i=1$ rounds up the largest fractional parts above $1/2$, as far as the budget allows, and $\alpha_i=0$ otherwise.
+
+
+---
+
+## Variants for Improved Efficiency
+
+- **Adam-R2:** Use Adam optimizer, scales gradients, faster practical convergence.
+
+- Second-order methods (2O-R2): Exploit Hessian information.
+
+
+
+---
+
+## Integer-Steps Coordinate Descent 
+
+- Start with initial feasible $w = \mathbf{1}$.
+- At each iteration, consider feasible neighbors $w \pm e_i$.
+- Select neighbor with best estimated improvement:
+$$
+j \gets \argmin_i \left\{-|\hat{g}_i|+\frac{1}{2}\hat{H}_{i,i}\right\}
+$$
+
+- Update:
+$$
+w \gets w - \text{sign}(\hat{g}_j)e_j
+$$
+
+---
+
+## Computational considerations
+
+- Estimating gradients might require MCMC sampling.
+- However, gradual changes in $w$ allow reuse of previous MCMC samples, reducing burn-in and computational overhead.
+
+---
+
+## Baseline Attack: FGSM
+
+- Commonly used in adversarial ML literature (Goodfellow et al., 2014).
+- Adapted here to use stochastic gradients.
+
+1. Initialize $w = \mathbf{1}$.
+2. Compute gradient estimate $\hat{g}$ once.
+3. Select $B$ points with highest gradient magnitudes.
+4. Update selected points:
+$$
+w_i \gets w_i - \text{sign}(\hat{g}_i)
+$$
+
+
+## Influence is a covariance {#poison-app-covariance}
+
+Write $\mu_w=\mathbb E_{\pi_w}[h]$. The normalized log posterior has weight derivative $\ell_i-\mathbb E_{\pi_w}[\ell_i]$, so
+
+$$
+\begin{aligned}
+\frac{\partial\mu_w}{\partial w_i}
+   &=\operatorname{Cov}_{\pi_w}(h,\ell_i),\\[3pt]
+\frac{\partial}{\partial w_i}\|\mu_w-m\|_2^2
+   &=2(\mu_w-m)^\top\operatorname{Cov}_{\pi_w}(h,\ell_i).
+\end{aligned}
+$$
+
+The change in the objective depends on both the record's influence and the distance from the desired moments.
+
+::: {.return-link}
+[Return to the gradient](ie.html#/mmd-gradient)
+:::
+
+::: {.notes}
+The covariance has one entry for each component of the feature vector. Differentiate the integral of $h$ against the weighted posterior, substituting the centered score. A finite deletion requires a refit because the covariance itself changes with the weights. The derivation assumes the relevant expectations exist and regularity allows differentiation under the integral.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, moment-gradient identities, §3.1](https://arxiv.org/html/2611.19557v1#S3.SS1).
+:::
+
+
+## Computing MMD with a kernel {#poison-app-mmd}
+
+Let $X,X'$ be independent draws from $P$ and $Y,Y'$ independent draws from $Q$, with the two pairs independent.
+
+$$
+\begin{aligned}
+\operatorname{MMD}_k^2(P,Q)
+={}&\mathbb E[k(X,X')]+\mathbb E[k(Y,Y')]\\
+   &-2\mathbb E[k(X,Y)].
+\end{aligned}
+$$
+
+A characteristic kernel distinguishes distributions. A linear kernel on $h$ distinguishes their **feature means**.
+
+::: {.return-link}
+[Return to the moment kernel](ie.html#/poison-moment-matching)
+:::
+
+::: {.notes}
+Expand the squared distance between the two kernel mean embeddings. The cross term uses one draw from each distribution. The within-distribution terms use independent copies. A sufficient condition for the embeddings here is finite expected diagonal kernel value. For a finite feature map this amounts to a finite second moment of the feature vector. Matching its mean leaves freedom in the rest of the distribution.
+
+**Sources**
+
+[Gretton et al., *A Kernel Two-Sample Test*](https://www.jmlr.org/papers/v13/gretton12a.html). [Naveiro, Caballero & Maroñas, posterior attraction with MMD](https://arxiv.org/html/2611.19557v1#S3).
+:::
+
+
+## A more complex model {#app-boston}
+
+Infer parameters of a linear model for predicting housing prices from house characteristics (Boston Housing dataset):
+
+$$
+y_i \sim \mathcal{N}(\alpha + x_i^\top \beta,\,\sigma^2), \quad i=1,\dots,n
+$$
+
+- $y_i$: Median house price (MEDV).
+- $x_i$: Covariates (e.g., number of rooms, age of building, etc).
+- Dataset size: $n=404$, with $d=13$ covariates.
+
+---
+
+## A more complex model
+
+* Model chosen by the **DM**:  
+Linear model with sparsity-inducing Horseshoe prior on parameters (MCMC for inference).
+
+
+* **Adversary's** goal: 
+Manipulate data to steer inference about the parameter of the number of rooms ($\beta_{RM}$) toward 0. 
+
+
+---
+
+## Heuristic comparison
+
+::: {.columns}
+
+::: {.column width="49%"}
+![KL Divergence vs Number of Manipulated Points](images/boston1.jpeg){fig-align="center" width=80%}
+:::
+
+::: {.column width="50%"}
+![Posterior mean of $\beta_{RM}$ vs Number of Manipulated Points](images/boston2.jpeg){fig-align="center" width=80%}
+:::
+
+:::
+---
+
+## Which datapoints to manipulate?
+
+<div class="centered-figure">
+  <img src="images/boston3.jpeg" alt="Scatter plot of median house value against room count, showing the observations selected by 2O-R2." width="480">
+  <div class="centered-caption">Data manipulations identified by the 2O-R2 heuristic</div>
+</div>
+
+---
+
+## Effect on the posterior
+
+::: { .flex .justify-center gap=4 }
+
+::: {.column width="48%" .center}
+![](images/boston4.jpeg){width=60%}
+
+:::
+
+::: {.column width="48%" .center}
+![](images/boston5.jpeg){width=60%}
+
+:::
+
+:::
+
+* Attacks are precise: minimally affects other parameters
+
+* Our approach uses KL divergence to control precision,
+minimizing unwanted effects.
+
+
+## Sensitivity to the spatial deletion budget {#poison-app-spatial-budget}
+
+::: {.columns}
+::: {.column width="63%"}
+![](assets/spatial-budget.svg){width=610 fig-alt="Estimated flooding coefficient across deletion budgets for four methods, with error bars from five runs."}
+:::
+::: {.column width="37%"}
+The target mean is zero.
+
+Each method has five runs per budget. Error bars show **two standard errors** on either side of the mean.
+:::
+:::
+
+::: {.return-link}
+[Return to the Meuse result](ie.html#/poison-spatial-posteriors)
+:::
+
+::: {.notes}
+The Meuse result in the talk displays one selected Adam-R2 run with budget 20. This chart summarizes repeated runs. Error bars quantify variation between those runs. A larger budget expands the feasible set, but a finite heuristic can still return a worse result. Movement of the signed coefficient can also overshoot the target.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, Meuse deletion budgets, Fig. 4](https://arxiv.org/html/2611.19557v1#S6.SS2).
+:::
+
+
+## Which homes were omitted? {#poison-app-radon-homes}
+
+![](assets/radon-deletions.svg){width=750 fig-align="center" fig-alt="Seven omitted observations across Carver, Cottonwood, Marshall, McLeod and St. Louis counties, plotted against county cost and fitted log-radon residual."}
+
+The seven records came from five counties. Lake County retained all its records.
+
+::: {.return-link}
+[Return to the fitted decision](ie.html#/poison-radon-result)
+:::
+
+::: {.notes}
+The horizontal axis gives the clean county expected health cost. The vertical axis gives observed minus fitted log-radon. The labels identify two homes in Carver, two in Marshall, and one each in Cottonwood, McLeod and St. Louis. The mix of positive and negative residuals illustrates why a simple rule based only on the highest readings misses the structure of the problem.
+
+**Source**
+
+Companion diagnostic from the authors’ November figure set. [Naveiro, Caballero & Maroñas, county-by-county results, Appendix G](https://arxiv.org/pdf/2611.19557#page=63).
+:::
+
+
+## How did Lake's cost fall? {#poison-radon-decomposition}
+
+Deletions elsewhere shift the **shared** parameters:
+
+$$
+\tilde y\mid\theta\sim\mathcal N\big(\underbrace{\alpha_{\mathrm{Lake}}}_{\text{lower}},\ \underbrace{\sigma_y^2}_{\text{smaller}}\big).
+$$
+
+![](assets/radon-lake-decomposition-slide.svg){height=255 fig-align="center" fig-alt="Lake County's plug-in expected health cost: 2,165 with clean data, minus 173 from a lower intercept, minus 46 from a smaller predictive variance, ending at 1,947, below the dashed remediation cost of 2,000."}
+
+::: {.return-link}
+[Return to the double-edged sword](ie.html#/poison-radon-sword)
+:::
+
+::: {.notes}
+Recall that $\alpha_{\mathrm{Lake}}\sim\mathcal N(\mu_\alpha+\beta_{\mathrm{uranium}}U_{\mathrm{Lake}},\sigma_\alpha^2)$: the shared trend and spread set where Lake's intercept is pulled. The decomposition evaluates the expected health cost at the posterior-mean parameters, which separates the two channels. Under the clean data this plug-in cost is about 2,165, close to the posterior-mean cost of 2,188. A lower predicted Lake intercept removes about 173. A smaller predictive variance removes about 46 more, because the expected cost of a log-normal exposure grows with the variance. The attacked plug-in cost is about 1,947, below the threshold. Both channels run through parameters shared by all counties: the uranium trend and spread that shape Lake's intercept, and the noise scale $\sigma_y$.
+
+**Source**
+
+[Naveiro, Caballero & Maroñas, Lake County cost decomposition, Appendix G](https://arxiv.org/pdf/2611.19557).
+:::
+
+
+## Evasion: attacking the uncertainty {#evasion-uncertainty}
+
+At **prediction time**, the posterior of a Bayesian neural network stays fixed. The attacker alters the **image** instead.
+
+<div class="evasion-grid">
+<div class="evasion-case">
+<div class="evasion-images"><img src="assets/digit-clean.png" alt="Original handwritten seven."><img src="assets/pred-clean.png" alt="Predictive class probabilities concentrated on seven."></div>
+<p>Original: surely a <strong>7</strong>.</p>
+</div>
+<div class="evasion-case">
+<div class="evasion-images"><img src="assets/digit-entropy.png" alt="The same seven with a small perturbation."><img src="assets/pred-entropy.png" alt="Predictive probability spread over classes five, seven and eight."></div>
+<p>Altered: spread over <strong>5, 7, 8</strong>.</p>
+</div>
+</div>
+
+::: {.takeaway}
+Predictive uncertainty is an output too, and it can be **steered**.
+:::
+
+::: {.notes}
+Read the left pair first: one image, ten class probabilities, all the mass on seven. The probabilities average the network's predictions over posterior draws of its weights. On the right, a small change to the pixels spreads the probability over three classes. The image still looks like a seven to us. Entropy measures that spread. It matters downstream: a service that accepts confident predictions and sends uncertain ones to review can be pushed to accept the wrong cases or to flood the reviewers.
+
+The paired images are the existing Comillas teaching illustration, not a new run of the paper's algorithm. The next slide shows the published effect on selective accuracy.
+
+**Sources**
+
+Roi Naveiro, Comillas talk, handwritten-digit illustration. [Arce, Naveiro & Ríos Insua, *Evasion Attacks Against Bayesian Predictive Models*, UAI 2025](https://proceedings.mlr.press/v286/arce25a.html).
+:::
+
+
+## Evasion and predictive uncertainty {#evasion-app-selective}
+
+::: {.columns}
+::: {.column width="55%"}
+![](assets/evasion-selective.png){width=525 fig-alt="Accuracy among retained cases versus the percentage accepted. The curve for perturbed inputs lies below that for original inputs."}
+:::
+::: {.column width="45%"}
+A digit classifier accepts the inputs with the lowest predictive entropy.
+
+On a mixture of digits and unfamiliar letters, altering the inputs lowers accuracy among the accepted cases.
+:::
+:::
+
+::: {.return-link}
+[Return to the digit example](#evasion-uncertainty)
+:::
+
+::: {.notes}
+The horizontal axis gives the fraction of cases retained. The vertical axis gives accuracy on that subset. Compare the curves at the same coverage. These are aggregate results on MNIST and notMNIST from the published expectation-targeting experiment. The pair of digit images on the previous slide is a separate teaching illustration.
+
+**Source**
+
+[Arce, Naveiro & Ríos Insua, UAI 2025, Fig. 4d](https://arxiv.org/html/2506.09640v1#S5.F4)
+:::
