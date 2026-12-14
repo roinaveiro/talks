@@ -1,13 +1,13 @@
 {
   "featured": {
-    "title": "Secure Machine Learning",
-    "subtitle": "A Bayesian perspective",
-    "description": "Adversarial attacks and defenses, decisions under uncertainty, and learning to act alongside an opponent.",
-    "event": "AIHUB CSIC Summer School",
-    "date": "September 2026",
-    "details": "English · 3-hour lecture",
-    "url": "cristalera/secure-ml.html",
-    "appendix": "cristalera/secure-ml-appendix.html"
+    "title": "Steering Bayesian Inferences and Decisions through Data Poisoning",
+    "subtitle": "IE University",
+    "description": "How deleting or replicating a few observations can change a Bayesian decision, with examples from microcredit, land use, and radon remediation.",
+    "event": "Research seminar",
+    "date": "December 2026",
+    "details": "English · 50 minutes",
+    "url": "ie/ie.html",
+    "appendix": "ie/ie-appendix.html"
   },
   "groups": [
     {
@@ -15,12 +15,12 @@
       "title": "Security & decision-making",
       "talks": [
         {
-          "title": "Steering Bayesian Inferences and Decisions through Data Poisoning",
-          "description": "How deleting or replicating a few observations can change a Bayesian decision, with examples from microcredit, land use, and radon remediation.",
-          "event": "IE University seminar",
+          "title": "Secure Machine Learning: A Bayesian perspective",
+          "description": "Adversarial attacks and defenses, decisions under uncertainty, and learning to act alongside an opponent.",
+          "event": "AIHUB CSIC Summer School · September 2026",
           "links": [
-            {"label": "Slides", "url": "ie/ie.html"},
-            {"label": "Technical appendix", "url": "ie/ie-appendix.html"}
+            {"label": "Slides", "url": "cristalera/secure-ml.html"},
+            {"label": "Technical appendix", "url": "cristalera/secure-ml-appendix.html"}
           ]
         },
         {
