@@ -21,6 +21,7 @@ format:
 
 - [Boston housing](#app-boston)
 - [Meuse: deletion budgets](#poison-app-spatial-budget)
+- [Meuse: moving locations](#poison-spatial-ba)
 - [Radon: the omitted homes](#poison-app-radon-homes)
 - [Radon: how Lake's cost fell](#poison-radon-decomposition)
 - [Evasion: attacking uncertainty](#evasion-uncertainty)
@@ -335,6 +336,32 @@ The Meuse result in the talk displays one selected Adam-R2 run with budget 20. T
 [Naveiro, Caballero & Maroñas, Meuse deletion budgets, Fig. 4](https://arxiv.org/html/2611.19557v1#S6.SS2).
 :::
 
+
+## Attacking the recorded locations {#poison-spatial-ba}
+
+::: {.columns}
+::: {.column width="48%"}
+![](assets/spatial-ba-location-changes.png){height=440px fig-alt="Original Bayesian Analysis figure: dashed lines connect original site circles to altered coordinate crosses, colored by flood class, with marker sizes indicating zinc concentration."}
+:::
+::: {.column width="52%"}
+- The attacker **moves recorded coordinates**, by at most 1 km. Measurements stay fixed.
+
+- Distances change, and the flooding interval then **contains zero**.
+
+- In spatial models, **locations are data too**.
+
+:::
+:::
+
+::: {.return-link}
+[Return to the deleted sites](ie.html#/poison-spatial-deleted)
+:::
+
+::: {.notes}
+This figure comes from the supplementary material of the Bayesian Analysis paper. It shows the sparse EPA case with b1=40 coordinate entries and per-coordinate bound b3=1 kilometer, not 40 deleted sites. A site may have one or both coordinates changed. Dashed lines join original and altered sites. Circles mark original positions, crosses the altered positions, blue denotes FFREQ=0, orange FFREQ=1, and marker size represents zinc. The model treats the spatial covariance hyperparameters as fixed and admits conjugate calculations; EPA minimizes KL from the tainted posterior to the target, unlike the forward KL introduced earlier. The supplementary text reports an attacked flooding interval containing zero. Moving recorded coordinates changes the spatial covariance and how the model attributes differences between samples. Covariates such as river distance remain fixed in this illustrative experiment, even though real location changes could imply changes in those covariates. Do not conflate this coordinate attack with MMD data deletion.
+
+**Sources:** Caballero, Naveiro & Lunday, [Bayesian Analysis](https://doi.org/10.1214/26-BA1585), supplementary spatial example and original location-change figure.
+:::
 
 ## Which homes were omitted? {#poison-app-radon-homes}
 
