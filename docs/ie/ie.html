@@ -2424,12 +2424,11 @@ display:block!important;
 </div><div class="column" style="width:52%;">
 <ul>
 <li><p>Spread <strong>along the river</strong>, from <strong>both</strong> flooding classes.</p></li>
-<li><p>Only <strong>8</strong> are among the 20 sites that most support the effect (frequently flooded with very low zinc or rarely flooded with very high zinc).</p></li>
-<li><p>Deleting those 20 instead leaves <span class="math inline">[0.05,\,0.48]</span>: the restriction <strong>stays</strong>.</p></li>
+<li><p><strong>Not the obvious outliers:</strong> deleting the 20 sites that most support the effect (often flooded with high zinc, or rarely flooded with low zinc) <strong>does not</strong> lift the restriction.</p></li>
 </ul>
 </div></div>
 <aside class="notes">
-<p>Circled sites are the deletions. Obvious outliers would be frequently flooded sites with very high zinc, or rarely flooded sites with very low zinc. The manuscript compares the attack with a naive baseline that scores each site by how strongly it supports a positive flooding effect and deletes the 20 highest scores. That baseline only lowers the posterior median of the flooding coefficient to 0.27, with a 95% interval of [0.05, 0.48], still wholly positive. The optimized attack drives the median to 0.04. The attack exploits the interplay between flooding, the terrain covariates and the spatial field, not univariate extremes. There is some collateral movement in the distance and elevation coefficients, but the change is clearly largest for flooding. In spatial models the recorded locations are data too: the appendix shows an attack that moves coordinates instead of deleting sites. Transition: “Now a hierarchical model, where the decision itself is the target and the attacker may not touch the relevant records.”</p>
+<p>Circled sites are the deletions. Obvious outliers would be frequently flooded sites with very high zinc, or rarely flooded sites with very low zinc. The manuscript compares the attack with a naive baseline that scores each site by how strongly it supports a positive flooding effect and deletes the 20 highest scores. That baseline only lowers the posterior median of the flooding coefficient to 0.27, with a 95% interval of [0.05, 0.48], still wholly positive. Only 8 of the attack’s 20 deletions are among those 20 high-support sites. The optimized attack drives the median to 0.04. The attack exploits the interplay between flooding, the terrain covariates and the spatial field, not univariate extremes. There is some collateral movement in the distance and elevation coefficients, but the change is clearly largest for flooding. In spatial models the recorded locations are data too: the appendix shows an attack that moves coordinates instead of deleting sites. Transition: “Now a hierarchical model, where the decision itself is the target and the attacker may not touch the relevant records.”</p>
 <p><strong>Source</strong></p>
 <p><a href="https://arxiv.org/html/2611.19557v1#S6.SS2">Naveiro, Caballero &amp; Maroñas, Meuse site map and support-score diagnostics, Appendix</a>.</p>
 <style type="text/css">
@@ -2448,8 +2447,9 @@ display:block!important;
 <h2>A new home in Lake County</h2>
 <p>A regulator must decide whether a <strong>new home</strong> in Lake County, Minnesota, needs <strong>radon remediation</strong>.</p>
 <ul>
-<li><p>Radon is a radioactive gas. Exposure increases <strong>lung cancer</strong> risk.</p></li>
+<li><p>Radon, a radioactive gas, increases <strong>lung cancer</strong> risk.</p></li>
 <li><p>Regulator has data from <strong>919 homes in 85 counties</strong>: floor level, log-radon and county soil uranium.</p></li>
+<li><p>Builds a <strong>model</strong> to predict radon, then <strong>decides</strong>.</p></li>
 </ul>
 <div class="prompt">
 <p>Lake County has only <strong>9</strong> surveyed homes. How can it borrow information from the others?</p>
