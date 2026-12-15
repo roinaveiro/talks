@@ -1327,7 +1327,7 @@ display:block!important;
 <h2>A decision about microcredit</h2>
 <p>Example:</p>
 <div class="statement">
-<p>A stakeholder must decide whether to <strong>expand a microcredit programme</strong>.</p>
+<p>A stakeholder (decision maker, DM) must decide whether to <strong>expand a microcredit programme</strong>.</p>
 </div>
 <aside class="notes">
 <p>In this example the stakeholder is the policymaker, our decision maker (DM). Before returning to the doctor’s request, put the audience in the decision maker’s place. Imagine being responsible for this programme. The decision has to be made even though the effect of offering credit is uncertain.</p>
@@ -1726,7 +1726,7 @@ display:block!important;
 <li><p>But just a few (to remain undetected!): at most <strong><span class="math inline">B</span> edits</strong> and <strong><span class="math inline">L</span> copies</strong> of a record.</p></li>
 </ul>
 <div class="prompt">
-<p>Can a few edits push <span class="math inline">\mathbb E[\beta_1\mid D]</span> above <span class="math inline">2</span>?</p>
+<p>Can a few edits push <span class="math inline">\mathbb E[\beta_1\mid D]</span> above <span class="math inline">2</span>? How to choose them?</p>
 </div>
 <aside class="notes">
 <p>Return to the doctor who proposed excluding a patient. Here the second agent also has a preferred outcome. The DM still uses the same prior, model, cost and decision rule. Only the records she receives change.</p>
@@ -1755,12 +1755,10 @@ display:block!important;
 </section>
 <section id="w-induced-posterior" class="slide level2">
 <h2>The attacker</h2>
-<ul>
-<li>Resulting posterior (<span class="math inline">w</span>-induced posterior): <span class="math display">
+<p>Resulting posterior (<span class="math inline">w</span>-induced posterior): <span class="math display">
 \pi_w(\theta\mid\mathbf X)=\frac{1}{Z(w)}
 \exp\!\left(\sum_{i=1}^n w_i\,\ell_i(\theta)\right)\pi(\theta).
-</span></li>
-</ul>
+</span></p>
 <p>Here <span class="math inline">\ell_i(\theta)=\log\pi(X_i\mid\theta)</span>.</p>
 <aside class="notes">
 <p>In the Mexico model the likelihood contribution of record <span class="math inline">i</span> is <span class="math inline">p(y_i\mid x_i,\theta)</span>. Omitting that record removes its factor from the product. Repeating it includes the factor again. The normalizing constant <span class="math inline">Z(w)</span> accounts for the changed evidence. The log likelihood <span class="math inline">\ell_i</span> of each record appears in every gradient from now on.</p>
@@ -2013,31 +2011,6 @@ width: 1px!important;
 overflow: hidden!important;
 display:block!important;
 }</style></aside>
-</section>
-<section id="section" class="slide level2">
-<h2><!--
----
-## Rounding to an integer solution {#rounding}
-
-Solve a constrained rounding problem to find the integer feasible solution $w^*$ closest to the relaxed solution $w$:
-
-$$
-w^* = \arg\min_{w' \in \mathcal W\cap\mathbb Z^n_{\geq 0}} \|w'-w\|^2_2
-$$
-
-::: {.fragment}
-- **Optimal rounding solution** exists in closed form:
-
-$$
-w^*_i = 1 + \operatorname{sign}(w_i - 1)\big(\lfloor |w_i - 1| \rfloor + \alpha_i\big)
-$$
-:::
-
-::: {.notes}
-Here $\alpha_i=1$ rounds up the largest fractional parts above one half, as far as the budget allows, and $\alpha_i=0$ otherwise. Rounding is measured from one, the unchanged weight, so it never spends budget on records the relaxation left alone.
-:::
-
-  --></h2>
 </section>
 <section id="from-gradients-to-edits" class="slide level2">
 <h2>Putting it together</h2>

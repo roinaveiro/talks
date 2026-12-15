@@ -150,7 +150,7 @@ A short detour before the attack. To change a decision, we first need to know ho
 Example:
 
 ::: {.statement}
-A stakeholder must decide whether to **expand a microcredit programme**.
+A stakeholder (decision maker, DM) must decide whether to **expand a microcredit programme**.
 :::
 
 ::: {.notes}
@@ -447,7 +447,7 @@ A **second agent** wants the programme **expanded**.
 - But just a few (to remain undetected!): at most **$B$ edits** and **$L$ copies** of a record.
 
 ::: {.prompt}
-Can a few edits push $\mathbb E[\beta_1\mid D]$ above $2$?
+Can a few edits push $\mathbb E[\beta_1\mid D]$ above $2$? How to choose them?
 :::
 
 ::: {.notes}
@@ -472,7 +472,7 @@ An attack is represented by a **weight vector** $w\in\mathbb Z_{\geq0}^n$:
 
 ## The attacker {#w-induced-posterior}
 
-* Resulting posterior ($w$-induced posterior):
+Resulting posterior ($w$-induced posterior):
 $$
 \pi_w(\theta\mid\mathbf X)=\frac{1}{Z(w)}
 \exp\!\left(\sum_{i=1}^n w_i\,\ell_i(\theta)\right)\pi(\theta).
@@ -658,33 +658,6 @@ $$
 ::: {.notes}
 The second derivative of a log-partition function is a covariance, and a covariance matrix is positive semidefinite. So the relaxed problem is convex and the usual guarantees for projected SGD apply. Convexity of the continuous problem leaves the integer search open; that is the last step.
 :::
-
-
-
-<!--
----
-## Rounding to an integer solution {#rounding}
-
-Solve a constrained rounding problem to find the integer feasible solution $w^*$ closest to the relaxed solution $w$:
-
-$$
-w^* = \arg\min_{w' \in \mathcal W\cap\mathbb Z^n_{\geq 0}} \|w'-w\|^2_2
-$$
-
-::: {.fragment}
-- **Optimal rounding solution** exists in closed form:
-
-$$
-w^*_i = 1 + \operatorname{sign}(w_i - 1)\big(\lfloor |w_i - 1| \rfloor + \alpha_i\big)
-$$
-:::
-
-::: {.notes}
-Here $\alpha_i=1$ rounds up the largest fractional parts above one half, as far as the budget allows, and $\alpha_i=0$ otherwise. Rounding is measured from one, the unchanged weight, so it never spends budget on records the relaxation left alone.
-:::
-
-  -->
-
 
 ---
 
